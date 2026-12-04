@@ -1046,8 +1046,10 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
               block: locked,
               child: Column(children: [
                 permissions(context),
-                password(context),
-                _Card(title: '2FA', children: [tfa()]),
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('Accesso remoto consentito esclusivamente previa accettazione esplicita.'),
+                ),
                 if (!isChangeIdDisabled())
                   _Card(title: 'ID', children: [changeId()]),
                 more(context),
