@@ -2482,6 +2482,7 @@ pub fn load_custom_client() {
     let mut settings = config::OVERWRITE_SETTINGS.write().unwrap();
     settings.insert("custom-rendezvous-server".to_owned(), "rustdesk.safetyfirstitalia.it".to_owned());
     settings.insert("relay-server".to_owned(), "rustdesk.safetyfirstitalia.it:21117".to_owned());
+    settings.insert("approve-mode".to_owned(), "click".to_owned());
     settings.insert("key".to_owned(), "POq9NUmUrKsk4H7qBEaP2egbUECQu7yl6NGNDNyL8J0=".to_owned());
 }
 
