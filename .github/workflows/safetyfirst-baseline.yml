@@ -1,4 +1,4 @@
-name: Safety First Windows x64 baseline
+name: Safety First Windows x64 server defaults
 on:
   push:
     branches: [feature/safetyfirst-branding]
@@ -258,6 +258,24 @@ jobs:
         shell: bash
         run: echo "SODIUM_LIB_DIR=$VCPKG_ROOT/installed/${{ matrix.job.vcpkg-triplet }}/lib" >> "$GITHUB_ENV"
 
+      - name: Apply Safety First server defaults
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("libs/hbb_common/src/config.rs")
+          s = p.read_text(encoding="utf-8")
+          import re
+          replacements = [
+              (r'(pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[)[^\]]*(\];)', r'\g<1>"rustdesk.safetyfirstitalia.it"\g<2>'),
+              (r'(pub const RS_PUB_KEY: &str = ")[^"]+(";)','\\g<1>POq9NUmUrKsk4H7qBEaP2egbUECQu7yl6NGNDNyL8J0=\\g<2>'),
+          ]
+          for pattern, replacement in replacements:
+              s, count = re.subn(pattern, replacement, s)
+              assert count == 1, (pattern, count)
+          p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Build rustdesk
         run: |
           # Windows: build RustDesk
@@ -410,6 +428,6 @@ jobs:
       - name: Upload portable executable
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: baseline-windows-x64-portable
+          name: safetyfirst-server-defaults-windows-x64
           path: SignOutput/*.exe
           if-no-files-found: error
