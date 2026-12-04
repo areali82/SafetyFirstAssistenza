@@ -1885,6 +1885,11 @@ impl Connection {
     // Returns whether this connection should be kept alive.
     // `true` does not necessarily mean authorization succeeded (e.g. REQUIRE_2FA case).
     async fn send_logon_response_and_keep_alive(&mut self) -> bool {
+        // Safety First: only the local connection manager's Authorize event
+        // may grant access, including reconnects and switch-sides requests.
+        if self.conn_audit_primary_auth != ConnAuditPrimaryAuth::Click {
+            return false;
+        }
         if self.authorized {
             return true;
         }
