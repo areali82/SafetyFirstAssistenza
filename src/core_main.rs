@@ -228,6 +228,41 @@ pub fn core_main() -> Option<CoreMainAction> {
             hbb_common::config::PeerConfig::preload_peers();
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
+        // Safety First: only a manually launched invitation portable registers an ID.
+        #[cfg(windows)]
+        if args.is_empty() && !_is_elevate && !_is_run_as_system && !no_server {
+            if let Ok(name) = std::env::var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY) {
+                if let Some(rest) = name.strip_prefix("SafetyFirstAssistenza-sessione-") {
+                    let token: String = rest.chars().take(64).collect();
+                    let suffix = rest.get(64..).unwrap_or("");
+                    let valid_suffix = suffix == ".exe" ||
+                        (suffix.starts_with(" (") && suffix.ends_with(").exe") &&
+                         suffix.get(2..suffix.len()-5).map_or(false, |s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())));
+                    if token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()) && valid_suffix {
+                        std::env::remove_var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY);
+                        std::thread::spawn(move || {
+                            let client = match reqwest::blocking::Client::builder()
+                                .timeout(std::time::Duration::from_secs(10))
+                                .redirect(reqwest::redirect::Policy::none()).build() {
+                                Ok(c) => c, Err(_) => return,
+                            };
+                            for _ in 0..15 {
+                                std::thread::sleep(std::time::Duration::from_secs(2));
+                                let id = crate::ipc::get_id();
+                                if id.len() < 6 || id.len() > 16 || !id.bytes().all(|b| b.is_ascii_digit()) { continue; }
+                                match client.post("https://assistenza.safetyfirstitalia.it/api/session/register")
+                                    .json(&serde_json::json!({"token": token, "clientId": id})).send() {
+                                    Ok(response) if response.status().is_success() => break,
+                                    Ok(response) if response.status().is_client_error() && response.status().as_u16() != 429 => break,
+                                    _ => {}
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+
     } else {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         // Root CLI management commands must talk to the user `--server` main IPC.
