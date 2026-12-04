@@ -2476,25 +2476,13 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
-    #[cfg(debug_assertions)]
-    if let Ok(data) = std::fs::read_to_string("./custom.txt") {
-        read_custom_client(data.trim());
-        return;
-    }
-    let Some(path) = std::env::current_exe().map_or(None, |x| x.parent().map(|x| x.to_path_buf()))
-    else {
-        return;
-    };
-    #[cfg(target_os = "macos")]
-    let path = path.join("../Resources");
-    let path = path.join("custom.txt");
-    if path.is_file() {
-        let Ok(data) = std::fs::read_to_string(&path) else {
-            log::error!("Failed to read custom client config");
-            return;
-        };
-        read_custom_client(&data.trim());
-    }
+    // Fixed Safety First identity and server configuration; no external custom.txt.
+    *config::APP_NAME.write().unwrap() = "SafetyFirstAssistenza".to_owned();
+    *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = "rustdesk.safetyfirstitalia.it".to_owned();
+    let mut settings = config::OVERWRITE_SETTINGS.write().unwrap();
+    settings.insert("custom-rendezvous-server".to_owned(), "rustdesk.safetyfirstitalia.it".to_owned());
+    settings.insert("relay-server".to_owned(), "rustdesk.safetyfirstitalia.it:21117".to_owned());
+    settings.insert("key".to_owned(), "POq9NUmUrKsk4H7qBEaP2egbUECQu7yl6NGNDNyL8J0=".to_owned());
 }
 
 fn read_custom_client_advanced_settings(
