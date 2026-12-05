@@ -1,4 +1,4 @@
-name: Safety First Windows x64 integrated candidate
+name: Safety First Windows x64 cumulative client candidate
 on:
   push:
     branches: [feature/safetyfirst-branding]
