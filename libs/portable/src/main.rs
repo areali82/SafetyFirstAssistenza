@@ -334,8 +334,8 @@ mod win {
         if source == target { return; }
         let Some(name) = source.file_name().and_then(|n| n.to_str()) else { return; };
         if !name.starts_with("SafetyFirstAssistenza") || !name.ends_with(".exe") { return; }
-        if target.is_file() { return; }
-        let message: Vec<u16> = "Vuoi conservare Safety First Teleassistenza per le prossime richieste? Non verranno installati servizi Windows.\0".encode_utf16().collect();
+        let existing = target.is_file();
+        let message: Vec<u16> = (if existing { "Safety First Teleassistenza è già presente. Vuoi confermare o ripristinare il collegamento per le prossime richieste?\0" } else { "Vuoi conservare Safety First Teleassistenza per le prossime richieste? Non verranno installati servizi Windows.\0" }).encode_utf16().collect();
         let title: Vec<u16> = "Safety First - Teleassistenza\0".encode_utf16().collect();
         #[link(name = "user32")]
         extern "system" {
@@ -344,6 +344,7 @@ mod win {
         if unsafe { MessageBoxW(0, message.as_ptr(), title.as_ptr(), 0x124) } != 6 { return; }
         if fs::create_dir_all(&folder).is_err() { return; }
         let result = (|| -> std::io::Result<()> {
+            if existing { return Ok(()); }
             let mut input = fs::File::open(&source)?;
             let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&target)?;
             if let Err(e) = std::io::copy(&mut input, &mut output).and_then(|_| output.sync_all()) {
