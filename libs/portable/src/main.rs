@@ -174,6 +174,17 @@ fn setup(
     };
 
     let mut ts = 0;
+    // For invitation links, reuse an already extracted matching payload.
+    // Do not rewrite files that may be in use by the running client.
+    if !clear && _args.len() == 1
+        && _args[0].starts_with("safetyfirstassistenza://sessione/")
+        && is_timestamp_matches(&dir, &mut ts)
+        && ts != 0
+        && dir.join(&reader.exe).is_file()
+        && reader.package_paths.iter().all(|p| resolve_within(&dir, p).map_or(false, |f| f.is_file()))
+    {
+        return Some(dir.join(&reader.exe));
+    }
     if clear || !is_timestamp_matches(&dir, &mut ts) {
         #[cfg(windows)]
         if _args.is_empty() {
