@@ -105,6 +105,22 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
         i += 1;
     }
+    // Safety First invitation URI: validate before normal argument dispatch.
+    #[cfg(windows)]
+    let sf_invitation_token = if args.len() == 1 && !_is_elevate && !_is_run_as_system && !no_server {
+        if let Some(token) = args[0].strip_prefix("safetyfirstassistenza://sessione/") {
+            if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            let token = token.to_owned();
+            args.clear();
+            Some(token)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     if args.is_empty() {
         #[cfg(target_os = "linux")]
@@ -228,38 +244,40 @@ pub fn core_main() -> Option<CoreMainAction> {
             hbb_common::config::PeerConfig::preload_peers();
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
-        // Safety First: only a manually launched invitation portable registers an ID.
+        // Register only a validated invitation, never an ordinary manual launch.
         #[cfg(windows)]
         if args.is_empty() && !_is_elevate && !_is_run_as_system && !no_server {
-            if let Ok(name) = std::env::var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY) {
-                if let Some(rest) = name.strip_prefix("SafetyFirstAssistenza-sessione-") {
-                    let token: String = rest.chars().take(64).collect();
-                    let suffix = rest.get(64..).unwrap_or("");
-                    let valid_suffix = suffix == ".exe" ||
-                        (suffix.starts_with(" (") && suffix.ends_with(").exe") &&
-                         suffix.get(2..suffix.len()-5).map_or(false, |s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())));
-                    if token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()) && valid_suffix {
-                        std::env::remove_var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY);
-                        std::thread::spawn(move || {
-                            let client = match reqwest::blocking::Client::builder()
-                                .timeout(std::time::Duration::from_secs(10))
-                                .redirect(reqwest::redirect::Policy::none()).build() {
-                                Ok(c) => c, Err(_) => return,
-                            };
-                            for _ in 0..15 {
-                                std::thread::sleep(std::time::Duration::from_secs(2));
-                                let id = crate::ipc::get_id();
-                                if id.len() < 6 || id.len() > 16 || !id.bytes().all(|b| b.is_ascii_digit()) { continue; }
-                                match client.post("https://assistenza.safetyfirstitalia.it/api/session/register")
-                                    .json(&serde_json::json!({"token": token, "clientId": id})).send() {
-                                    Ok(response) if response.status().is_success() => break,
-                                    Ok(response) if response.status().is_client_error() && response.status().as_u16() != 429 => break,
-                                    _ => {}
-                                }
-                            }
-                        });
+            let token = sf_invitation_token.or_else(|| {
+                let name = std::env::var(crate::common::PORTABLE_APPNAME_RUNTIME_ENV_KEY).ok()?;
+                let rest = name.strip_prefix("SafetyFirstAssistenza-sessione-")?;
+                let token = rest.get(..64)?;
+                let suffix = rest.get(64..)?;
+                let valid_suffix = suffix == ".exe" ||
+                    (suffix.starts_with(" (") && suffix.ends_with(").exe") &&
+                     suffix.get(2..suffix.len()-5).map_or(false, |s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())));
+                if valid_suffix && token.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    Some(token.to_owned())
+                } else { None }
+            });
+            if let Some(token) = token {
+                std::thread::spawn(move || {
+                    let client = match reqwest::blocking::Client::builder()
+                        .timeout(std::time::Duration::from_secs(10))
+                        .redirect(reqwest::redirect::Policy::none()).build() {
+                        Ok(c) => c, Err(_) => return,
+                    };
+                    for _ in 0..15 {
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                        let id = crate::ipc::get_id();
+                        if id.len() < 6 || id.len() > 16 || !id.bytes().all(|b| b.is_ascii_digit()) { continue; }
+                        match client.post("https://assistenza.safetyfirstitalia.it/api/session/register")
+                            .json(&serde_json::json!({"token": token, "clientId": id})).send() {
+                            Ok(response) if response.status().is_success() => break,
+                            Ok(response) if response.status().is_client_error() && response.status().as_u16() != 429 => break,
+                            _ => {}
+                        }
                     }
-                }
+                });
             }
         }
 
