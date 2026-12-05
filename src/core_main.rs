@@ -268,7 +268,11 @@ pub fn core_main() -> Option<CoreMainAction> {
                     };
                     for _ in 0..15 {
                         std::thread::sleep(std::time::Duration::from_secs(2));
-                        let id = crate::ipc::get_id();
+                        // Require a live IPC response; never register a cached ID.
+                        let id = match crate::ipc::get_config("id") {
+                            Ok(Some(id)) => id,
+                            _ => continue,
+                        };
                         if id.len() < 6 || id.len() > 16 || !id.bytes().all(|b| b.is_ascii_digit()) { continue; }
                         match client.post("https://assistenza.safetyfirstitalia.it/api/session/register")
                             .json(&serde_json::json!({"token": token, "clientId": id})).send() {
