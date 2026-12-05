@@ -361,6 +361,22 @@ mod win {
         let Some(name) = source.file_name().and_then(|n| n.to_str()) else { return; };
         if !name.starts_with("SafetyFirstAssistenza") || !name.ends_with(".exe") { return; }
         let existing = target.is_file();
+        if existing {
+            let expected = format!("\"{}\" \"%1\"", target.display());
+            if let Some(root) = std::env::var_os("SystemRoot") {
+                let reg = std::path::PathBuf::from(root).join("System32").join("reg.exe");
+                let key = r"HKCU\Software\Classes\safetyfirstassistenza";
+                let command_ok = Command::new(&reg)
+                    .args(["query", &format!(r"{}\shell\open\command", key), "/ve"])
+                    .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW).output()
+                    .map_or(false, |o| o.status.success() && String::from_utf8_lossy(&o.stdout)
+                        .lines().any(|line| line.split_once("REG_SZ").map_or(false, |(_, value)| value.trim() == expected)));
+                let protocol_ok = Command::new(&reg).args(["query", key, "/v", "URL Protocol"])
+                    .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW).output()
+                    .map_or(false, |o| o.status.success());
+                if command_ok && protocol_ok { return; }
+            }
+        }
         let message: Vec<u16> = (if existing { "Safety First Teleassistenza è già presente. Vuoi confermare o ripristinare il collegamento per le prossime richieste?\0" } else { "Vuoi conservare Safety First Teleassistenza per le prossime richieste? Non verranno installati servizi Windows.\0" }).encode_utf16().collect();
         let title: Vec<u16> = "Safety First - Teleassistenza\0".encode_utf16().collect();
         #[link(name = "user32")]
