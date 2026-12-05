@@ -296,6 +296,11 @@ fn main() -> Result<(), String> {
         }
     }
 
+    #[cfg(windows)]
+    if args.is_empty() {
+        win::offer_reusable_client();
+    }
+
     let mut ui = false;
     let reader = BinaryReader::new()?;
     if let Some(exe) = setup(
@@ -318,6 +323,54 @@ fn main() -> Result<(), String> {
 #[cfg(windows)]
 mod win {
     use std::{fs, os::windows::process::CommandExt, path::Path, process::Command};
+
+    // Optional per-user registration. Never overwrite an existing reusable binary.
+    pub(super) fn offer_reusable_client() {
+        use std::os::windows::process::CommandExt;
+        let Ok(source) = std::env::current_exe() else { return; };
+        let Some(local) = dirs::data_local_dir() else { return; };
+        let folder = local.join("SafetyFirst").join("Teleassistenza");
+        let target = folder.join("SafetyFirstAssistenza.exe");
+        if source == target { return; }
+        let Some(name) = source.file_name().and_then(|n| n.to_str()) else { return; };
+        if !name.starts_with("SafetyFirstAssistenza") || !name.ends_with(".exe") { return; }
+        if target.is_file() { return; }
+        let message: Vec<u16> = "Vuoi conservare Safety First Teleassistenza per le prossime richieste? Non verranno installati servizi Windows.\0".encode_utf16().collect();
+        let title: Vec<u16> = "Safety First - Teleassistenza\0".encode_utf16().collect();
+        #[link(name = "user32")]
+        extern "system" {
+            fn MessageBoxW(hwnd: isize, text: *const u16, caption: *const u16, flags: u32) -> i32;
+        }
+        if unsafe { MessageBoxW(0, message.as_ptr(), title.as_ptr(), 0x124) } != 6 { return; }
+        if fs::create_dir_all(&folder).is_err() { return; }
+        let result = (|| -> std::io::Result<()> {
+            let mut input = fs::File::open(&source)?;
+            let mut output = fs::OpenOptions::new().write(true).create_new(true).open(&target)?;
+            if let Err(e) = std::io::copy(&mut input, &mut output).and_then(|_| output.sync_all()) {
+                drop(output);
+                let _ = fs::remove_file(&target);
+                return Err(e);
+            }
+            Ok(())
+        })();
+        if result.is_err() { return; }
+        let command = format!("\"{}\" \"%1\"", target.display());
+        let Some(system_root) = std::env::var_os("SystemRoot") else { return; };
+        let reg = std::path::PathBuf::from(system_root).join("System32").join("reg.exe");
+        let key = r"HKCU\Software\Classes\safetyfirstassistenza";
+        for (path, name, value) in [
+            (key.to_owned(), "/ve", "URL:Safety First Teleassistenza"),
+            (key.to_owned(), "/v", ""),
+            (format!(r"{}\shell\open\command", key), "/ve", command.as_str()),
+        ] {
+            let mut cmd = Command::new(&reg);
+            cmd.args(["add", &path, name]);
+            if name == "/v" { cmd.arg("URL Protocol"); }
+            let status = cmd.args(["/t", "REG_SZ", "/d", value, "/f"])
+                .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW).status();
+            if !matches!(status, Ok(s) if s.success()) { return; }
+        }
+    }
 
     // Used for privacy mode(magnifier impl).
     pub const RUNTIME_BROKER_EXE: &'static str = "C:\\Windows\\System32\\RuntimeBroker.exe";
