@@ -299,6 +299,9 @@ fn main() -> Result<(), String> {
     #[cfg(windows)]
     if args.is_empty() {
         win::offer_reusable_client();
+        if win::reuse_identical_client() {
+            return Ok(());
+        }
     }
 
     let mut ui = false;
@@ -323,6 +326,29 @@ fn main() -> Result<(), String> {
 #[cfg(windows)]
 mod win {
     use std::{fs, os::windows::process::CommandExt, path::Path, process::Command};
+
+    // Reuse only byte-identical packages; never silently downgrade or update.
+    pub(super) fn reuse_identical_client() -> bool {
+        let Ok(source) = std::env::current_exe() else { return false; };
+        let Some(local) = dirs::data_local_dir() else { return false; };
+        let target = local.join("SafetyFirst").join("Teleassistenza").join("SafetyFirstAssistenza.exe");
+        if source == target { return false; }
+        let Some(name) = source.file_name().and_then(|n| n.to_str()) else { return false; };
+        let Some(rest) = name.strip_prefix("SafetyFirstAssistenza-sessione-") else { return false; };
+        let Some(token) = rest.get(..64) else { return false; };
+        let Some(suffix) = rest.get(64..) else { return false; };
+        if !token.bytes().all(|b| b.is_ascii_hexdigit()) ||
+            !(suffix == ".exe" || (suffix.starts_with(" (") && suffix.ends_with(").exe") &&
+              suffix.get(2..suffix.len()-5).map_or(false, |s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())))) {
+            return false;
+        }
+        let (Ok(a), Ok(b)) = (fs::read(&source), fs::read(&target)) else { return false; };
+        if a != b { return false; }
+        Command::new(&target)
+            .arg(format!("safetyfirstassistenza://sessione/{}", token))
+            .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW)
+            .spawn().is_ok()
+    }
 
     // Optional per-user registration. Never overwrite an existing reusable binary.
     pub(super) fn offer_reusable_client() {
