@@ -415,7 +415,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ),
           if (!isOutgoingOnly)
             Text(
-              translate("desk_tip"),
+              "Comunica il tuo ID all’operatore Safety First per ricevere assistenza telefonica, oppure apri il link ricevuto in chat.",
               overflow: TextOverflow.clip,
               style: Theme.of(context).textTheme.bodySmall,
             ),
