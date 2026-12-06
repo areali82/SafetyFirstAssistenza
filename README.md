@@ -1,3 +1,22 @@
+# Safety First Teleassistenza
+
+Client Windows personalizzato da Safety First S.r.l., derivato dal progetto [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.3. Consente assistenza remota con consenso esplicito dell'utente e infrastruttura ID/relay Safety First.
+
+## Licenza e codice sorgente
+
+Il client modificato è distribuito secondo la [GNU Affero General Public License v3](LICENCE). I copyright originali sono conservati. Modifiche Safety First S.r.l., 2026. Il software è fornito senza garanzia nei termini della licenza; gli utenti possono copiarlo, modificarlo e ridistribuirlo secondo tali termini.
+
+- [Sorgenti e procedura di compilazione Build 5](SOURCE_BUILD5.md)
+- [Registro delle modifiche Safety First](CHANGES_SAFETYFIRST.md)
+- [Commit esatto della Build 5](https://github.com/areali82/SafetyFirstAssistenza/tree/f548c8a2583cd19149fc2f903bb2c18794e21aeb)
+- [Licenza originale](LICENCE)
+
+Safety First Teleassistenza è una personalizzazione indipendente, non una release ufficiale RustDesk. La documentazione originale del progetto è conservata di seguito; i relativi link a servizi e download upstream non identificano la distribuzione Safety First.
+
+---
+
+## Documentazione originale RustDesk
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
