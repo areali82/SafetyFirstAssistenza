@@ -474,12 +474,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
     if (isWindows && !bind.isDisableInstallation()) {
       if (!bind.mainIsInstalled()) {
-        return buildInstallCard(
-            "", bind.isOutgoingOnly() ? "" : "install_tip", "Install",
-            () async {
-          await rustDeskWinManager.closeAllSubWindows();
-          bind.mainGotoInstall();
-        });
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Modalità portatile. Non è richiesta alcuna installazione. Alcune operazioni amministrative potrebbero richiedere l’intervento dell’utente.',
+            style: Theme.of(this.context).textTheme.bodySmall,
+          ),
+        );
       } else if (bind.mainIsInstalledLowerVersion()) {
         return buildInstallCard(
             "Status", "Your installation is lower version.", "Click to upgrade",
