@@ -1,7 +1,7 @@
-name: Safety First Windows x64 cumulative client candidate
+name: Safety First Windows x64 Build 5 candidate
 on:
   push:
-    branches: [feature/safetyfirst-branding]
+    branches: [feature/build5-ui]
     paths: ['.github/workflows/safetyfirst-baseline.yml']
   workflow_dispatch:
 permissions:
