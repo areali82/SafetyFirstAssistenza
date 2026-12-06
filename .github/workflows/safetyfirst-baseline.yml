@@ -1,4 +1,4 @@
-name: Safety First Windows x64 Build 5 candidate
+name: Safety First Windows x64 Build 5 UI candidate
 on:
   push:
     branches: [feature/build5-ui]
