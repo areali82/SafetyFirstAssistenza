@@ -165,7 +165,12 @@ void showServerSettingsWithValue(
                         relayServerMsg.value),
                     SizedBox(height: 8),
                   ],
-                  buildField('Key', keyCtrl, ''),
+                  Row(children: [
+                    SizedBox(width: labelWidth, child: const Text('Key')),
+                    SizedBox(width: labelSpacing),
+                    Expanded(child: Text(maskedKey)),
+                    const Icon(Icons.lock_outline, size: 16),
+                  ]),
                   if (isInProgress)
                     Padding(
                       padding: EdgeInsets.only(top: 8),
